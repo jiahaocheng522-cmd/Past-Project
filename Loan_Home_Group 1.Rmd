@@ -1,0 +1,409 @@
+---
+title: "Project_DS"
+author: "Group 1"
+date: "2025-04-09"
+output:
+  html_document: default
+  word_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+
+```{r}
+rm(list = ls())     # clear the workspace 
+
+library(tidyverse)
+library(ggplot2)
+```
+
+
+
+```{r}
+library(tidyverse)
+library(dplyr)
+setwd("/Users/snake/Desktop/JHU/DS/Project")  # set your working directory
+Train_Loan <- read_csv("Train_Loan_Home.csv")
+Test_Loan <- read_csv("Test_Loan_Home.csv")
+
+Train_Loan<-as_tibble(Train_Loan)
+Train_Loan
+Test_Loan<-as_tibble(Test_Loan)
+Test_Loan
+```
+
+## Basic Data Exploration
+
+```{r }
+# View structure of the data
+str(Train_Loan)
+
+# Summary statistics
+summary(Train_Loan)
+
+# Check missing values
+colSums(is.na(Train_Loan))
+```
+
+## Handling Missing Values
+```{r}
+# Missing Value Treatment
+# Purpose: Handle missing values in Train_Loan
+# Replace empty strings with NA
+Train_Loan[Train_Loan == ""] <- NA
+
+# Function to calculate mode for categorical variables
+get_mode <- function(x) {
+  ux <- unique(x[!is.na(x)])
+  ux[which.max(tabulate(match(x, ux)))]
+}
+
+# Handle categorical missing values with mode
+Train_Loan$Gender[is.na(Train_Loan$Gender)] <- get_mode(Train_Loan$Gender)
+Train_Loan$Married[is.na(Train_Loan$Married)] <- get_mode(Train_Loan$Married)
+Train_Loan$Self_Employed[is.na(Train_Loan$Self_Employed)] <- get_mode(Train_Loan$Self_Employed)
+Train_Loan$Dependents[is.na(Train_Loan$Dependents)] <- get_mode(Train_Loan$Dependents)
+
+# Handle numeric missing values with median
+Train_Loan$LoanAmount[is.na(Train_Loan$LoanAmount)] <- median(Train_Loan$LoanAmount, na.rm = TRUE)
+Train_Loan$ Loan_Amount_Term[is.na(Train_Loan$ Loan_Amount_Term)] <- median(Train_Loan$ Loan_Amount_Term, na.rm = TRUE)
+Train_Loan$Credit_History[is.na(Train_Loan$Credit_History)] <- median(Train_Loan$Credit_History, na.rm = TRUE)
+
+# Check results
+cat("Missing values after treatment:\n")
+print(colSums(is.na(Train_Loan)))
+```
+## Data Type Conversion
+```{r}
+# Data Type Conversion
+# Purpose: Convert categorical variables to factors in Train_Loan
+Train_Loan$Gender <- as.factor(Train_Loan$Gender)
+Train_Loan$Married <- as.factor(Train_Loan$Married)
+Train_Loan$Education <- as.factor(Train_Loan$Education)
+Train_Loan$Self_Employed <- as.factor(Train_Loan$Self_Employed)
+Train_Loan$Property_Area <- as.factor(Train_Loan$Property_Area)
+Train_Loan$Loan_Status <- as.factor(Train_Loan$Loan_Status)
+Train_Loan$Dependents <- as.factor(Train_Loan$Dependents)
+
+# Verify data types
+str(Train_Loan)
+```
+## Feature Engineering
+```{r}
+# Feature Engineering
+# Purpose: Create new meaningful features in Train_Loan
+Train_Loan$Total_Income <- Train_Loan$ApplicantIncome + Train_Loan$CoapplicantIncome
+Train_Loan$EMI <- (Train_Loan$LoanAmount * 1000) / Train_Loan$Loan_Amount_Term
+Train_Loan$Income_Loan_Ratio <- Train_Loan$Total_Income / Train_Loan$LoanAmount
+
+# Check new features
+summary(Train_Loan[, c("Total_Income", "EMI", "Income_Loan_Ratio")])
+```
+## Outlier Treatment
+```{r}
+# Outlier Treatment
+# Purpose: Handle extreme values in Train_Loan
+cap_outliers <- function(x) {
+  Q1 <- quantile(x, 0.25, na.rm = TRUE)
+  Q3 <- quantile(x, 0.75, na.rm = TRUE)
+  IQR <- Q3 - Q1
+  lower_bound <- Q1 - 1.5 * IQR
+  upper_bound <- Q3 + 1.5 * IQR
+  pmin(pmax(x, lower_bound), upper_bound)
+}
+
+Train_Loan$ApplicantIncome <- cap_outliers(Train_Loan$ApplicantIncome)
+Train_Loan$CoapplicantIncome <- cap_outliers(Train_Loan$CoapplicantIncome)
+Train_Loan$LoanAmount <- cap_outliers(Train_Loan$LoanAmount)
+Train_Loan$Total_Income <- cap_outliers(Train_Loan$Total_Income)
+
+# Visualize results
+boxplot(Train_Loan[, c("ApplicantIncome", "CoapplicantIncome", "LoanAmount")],
+        main = "Numeric Variables After Outlier Treatment")
+```
+## Exploratory Data Analysis (EDA)
+```{r}
+# Exploratory Data Analysis
+# Purpose: Understand relationships and patterns in Train_Loan
+# Summary statistics for numeric variables
+cat("Summary of Numeric Variables:\n")
+print(summary(Train_Loan[, c("ApplicantIncome", "CoapplicantIncome", "LoanAmount", 
+                             "Total_Income", "EMI", "Income_Loan_Ratio")]))
+
+# Correlation between numeric variables
+cor_matrix <- cor(Train_Loan[, c("ApplicantIncome", "CoapplicantIncome", "LoanAmount", 
+                                 "Total_Income", "EMI", "Income_Loan_Ratio")], 
+                  use = "complete.obs")
+cat("Correlation Matrix:\n")
+print(round(cor_matrix, 2))
+
+# Loan Status distribution
+cat("Loan Status Distribution:\n")
+print(table(Train_Loan$Loan_Status))
+```
+
+## Data Visualization
+```{r}
+# Data Visualization
+# Purpose: Create plots to visualize relationships in Train_Loan
+library(ggplot2)
+
+# Boxplot of Total_Income by Loan_Status
+ggplot(Train_Loan, aes(x = Loan_Status, y = Total_Income)) +
+  geom_boxplot() +
+  labs(title = "Total Income by Loan Status", x = "Loan Status", y = "Total Income") +
+  theme_minimal()
+
+# Bar plot of Loan_Status by Property_Area
+ggplot(Train_Loan, aes(x = Property_Area, fill = Loan_Status)) +
+  geom_bar(position = "dodge") +
+  labs(title = "Loan Status by Property Area", x = "Property Area", y = "Count") +
+  theme_minimal()
+
+# Scatter plot of Total_Income vs LoanAmount colored by Loan_Status
+ggplot(Train_Loan, aes(x = Total_Income, y = LoanAmount, color = Loan_Status)) +
+  geom_point(alpha = 0.6) +
+  labs(title = "Total Income vs Loan Amount by Loan Status", 
+       x = "Total Income", y = "Loan Amount") +
+  theme_minimal()
+```
+
+## Preprocess for Test_Loan
+```{r}
+# Load and Preprocess Test_Loan
+# Purpose: Load and preprocess Test_Loan with renamed columns
+Test_Loan <- read.csv("Test_Loan_Home.csv")
+
+# Rename columns to match Train_Loan
+colnames(Test_Loan) <- gsub("ApplicantIncomeMonthly", "ApplicantIncome", colnames(Test_Loan))
+colnames(Test_Loan) <- gsub("CoapplicantIncomeMonthly", "CoapplicantIncome", colnames(Test_Loan))
+colnames(Test_Loan) <- gsub("LoanAmountThousands", "LoanAmount", colnames(Test_Loan))
+colnames(Test_Loan) <- gsub("Loan_Amount_Term_Months", "Loan_Amount_Term", colnames(Test_Loan))
+
+# Replace empty strings with NA
+Test_Loan[Test_Loan == ""] <- NA
+
+# Handle missing values (using Train_Loan’s statistics)
+Test_Loan$Gender[is.na(Test_Loan$Gender)] <- get_mode(Train_Loan$Gender)
+Test_Loan$Married[is.na(Test_Loan$Married)] <- get_mode(Train_Loan$Married)
+Test_Loan$Self_Employed[is.na(Test_Loan$Self_Employed)] <- get_mode(Train_Loan$Self_Employed)
+Test_Loan$Dependents[is.na(Test_Loan$Dependents)] <- get_mode(Train_Loan$Dependents)
+Test_Loan$LoanAmount[is.na(Test_Loan$LoanAmount)] <- median(Train_Loan$LoanAmount, na.rm = TRUE)
+Test_Loan$Loan_Amount_Term[is.na(Test_Loan$Loan_Amount_Term)] <- median(Train_Loan$Loan_Amount_Term, na.rm = TRUE)
+Test_Loan$Credit_History[is.na(Test_Loan$Credit_History)] <- median(Train_Loan$Credit_History, na.rm = TRUE)
+
+# Convert to factors
+Test_Loan$Gender <- as.factor(Test_Loan$Gender)
+Test_Loan$Married <- as.factor(Test_Loan$Married)
+Test_Loan$Education <- as.factor(Test_Loan$Education)
+Test_Loan$Self_Employed <- as.factor(Test_Loan$Self_Employed)
+Test_Loan$Property_Area <- as.factor(Test_Loan$Property_Area)
+Test_Loan$Dependents <- as.factor(Test_Loan$Dependents)
+
+# Feature engineering with NA handling
+Test_Loan$Total_Income <- Test_Loan$ApplicantIncome + Test_Loan$CoapplicantIncome
+Test_Loan$EMI <- ifelse(Test_Loan$Loan_Amount_Term == 0 | is.na(Test_Loan$Loan_Amount_Term),
+                        0,  # Default to 0 if term is 0 or NA; adjust if needed
+                        (Test_Loan$LoanAmount * 1000) / Test_Loan$Loan_Amount_Term)
+Test_Loan$Income_Loan_Ratio <- ifelse(Test_Loan$LoanAmount == 0 | is.na(Test_Loan$LoanAmount),
+                                      0,  # Default to 0 if loan amount is 0 or NA; adjust if needed
+                                      Test_Loan$Total_Income / Test_Loan$LoanAmount)
+
+# Outlier treatment
+Test_Loan$ApplicantIncome <- cap_outliers(Test_Loan$ApplicantIncome)
+Test_Loan$CoapplicantIncome <- cap_outliers(Test_Loan$CoapplicantIncome)
+Test_Loan$LoanAmount <- cap_outliers(Test_Loan$LoanAmount)
+Test_Loan$Total_Income <- cap_outliers(Test_Loan$Total_Income)
+
+# Remove rows with any remaining NA
+Test_Loan <- Test_Loan[complete.cases(Test_Loan), ]
+
+# Verify
+cat("Rows after NA removal:", nrow(Test_Loan), "\n")
+head(Test_Loan)
+```
+
+# Model
+
+## Prepare Data 
+```{r}
+# Prepare Data for Modeling
+# Purpose: Final adjustments for modeling
+# Drop Loan_ID
+Train_Loan$Loan_ID <- NULL
+Test_Loan$Loan_ID <- NULL
+
+# Convert factors to numeric
+Train_Loan$Gender <- as.numeric(Train_Loan$Gender) - 1
+Train_Loan$Married <- as.numeric(Train_Loan$Married) - 1
+Train_Loan$Education <- as.numeric(Train_Loan$Education) - 1
+Train_Loan$Self_Employed <- as.numeric(Train_Loan$Self_Employed) - 1
+Train_Loan$Loan_Status <- as.numeric(Train_Loan$Loan_Status) - 1
+
+Test_Loan$Gender <- as.numeric(Test_Loan$Gender) - 1
+Test_Loan$Married <- as.numeric(Test_Loan$Married) - 1
+Test_Loan$Education <- as.numeric(Test_Loan$Education) - 1
+Test_Loan$Self_Employed <- as.numeric(Test_Loan$Self_Employed) - 1
+
+
+# One-hot encode Property_Area and Dependents
+library(caret)
+dummy <- dummyVars(" ~ Property_Area + Dependents", data = Train_Loan)
+dummy_train <- predict(dummy, newdata = Train_Loan)
+dummy_test <- predict(dummy, newdata = Test_Loan)
+Train_Loan <- cbind(Train_Loan, dummy_train)
+Test_Loan <- cbind(Test_Loan, dummy_test)
+Train_Loan$Property_Area <- NULL
+Train_Loan$Dependents <- NULL
+Test_Loan$Property_Area <- NULL
+Test_Loan$Dependents <- NULL
+
+```
+
+
+
+
+```{r}
+
+library(tidyverse)
+library(caret)
+library(pROC)
+library(randomForest)
+library(Metrics) # For precision, recall, F1-score
+```
+## Data Splitting
+Split the data for Training data to 80% 20%, 80% for Training, 20% for Testing
+```{r}
+# Ensure column names are valid (fix Dependents.3+ issue)
+colnames(Train_Loan) <- make.names(colnames(Train_Loan))
+colnames(Test_Loan) <- make.names(colnames(Test_Loan))
+
+# Split Train_Loan into 80% training and 20% validation
+set.seed(123)
+train_index <- createDataPartition(Train_Loan$Loan_Status, p = 0.8, list = FALSE)
+train_set <- Train_Loan[train_index, ]
+validation_set <- Train_Loan[-train_index, ]
+
+# Create copies for Random Forest with Loan_Status as factor
+train_set_rf <- train_set
+validation_set_rf <- validation_set
+train_set_rf$Loan_Status <- as.factor(train_set_rf$Loan_Status)
+validation_set_rf$Loan_Status <- as.factor(validation_set_rf$Loan_Status)
+levels(train_set_rf$Loan_Status) <- c("N", "Y")
+levels(validation_set_rf$Loan_Status) <- c("N", "Y")
+
+```
+
+## Logistic Regression Model
+```{r}
+# Install (only once) and load the package
+if (!require(MLmetrics)) install.packages("MLmetrics")
+library(MLmetrics)
+
+# --- Logistic Regression Model ---
+# Train logistic regression on numeric Loan_Status
+log_model <- glm(Loan_Status ~ ., data = train_set, family = "binomial")
+
+# Predict on validation set
+log_pred_prob <- predict(log_model, validation_set, type = "response")
+log_pred <- ifelse(log_pred_prob > 0.5, 1, 0)
+
+# Convert predictions to factor for consistency
+log_pred_factor <- factor(log_pred, levels = c(0, 1), labels = c("N", "Y"))
+
+# Evaluate Logistic Regression
+log_conf_matrix <- table(Predicted = log_pred_factor, Actual = validation_set_rf$Loan_Status)
+log_accuracy <- sum(diag(log_conf_matrix)) / sum(log_conf_matrix)
+
+# Check for NAs in predictions and response
+if (any(is.na(log_pred_prob)) || any(is.na(validation_set_rf$Loan_Status))) {
+  stop("NAs found in Logistic Regression predictions or response")
+}
+
+
+# Precision, Recall, F1-Score
+log_precision <- precision(as.numeric(validation_set_rf$Loan_Status == "Y"), 
+                          as.numeric(log_pred_factor == "Y"))
+log_recall <- recall(as.numeric(validation_set_rf$Loan_Status == "Y"), 
+                     as.numeric(log_pred_factor == "Y"))
+log_f1 <- F1_Score(as.numeric(validation_set_rf$Loan_Status == "Y"), 
+                  as.numeric(log_pred_factor == "Y"))
+
+
+```
+
+## Random Forest Model
+```{r}
+# --- Random Forest Model ---
+
+# Train Random Forest on factor Loan_Status
+rf_model <- randomForest(Loan_Status ~ ., data = train_set_rf, 
+                         ntree = 500, 
+                         mtry = sqrt(ncol(train_set_rf) - 1), 
+                         importance = TRUE)
+
+# Predict on validation set
+rf_pred <- predict(rf_model, validation_set_rf, type = "response")
+rf_pred_prob <- predict(rf_model, validation_set_rf, type = "prob")[, "Y"]
+
+# Evaluate Random Forest
+rf_conf_matrix <- table(Predicted = rf_pred, Actual = validation_set_rf$Loan_Status)
+rf_accuracy <- sum(diag(rf_conf_matrix)) / sum(rf_conf_matrix)
+
+# Check for NAs in predictions and response
+if (any(is.na(rf_pred_prob)) || any(is.na(validation_set_rf$Loan_Status))) {
+  stop("NAs found in Random Forest predictions or response")
+}
+
+# Create ROC object with explicit arguments
+rf_roc_obj <- roc(response = as.numeric(validation_set_rf$Loan_Status== 'Y'), 
+                  predictor = rf_pred_prob, 
+                  levels = c(0, 1), 
+                  direction = "<")
+
+# Precision, Recall, F1-Score
+rf_precision <- precision(as.numeric(validation_set_rf$Loan_Status == "Y"), 
+                         as.numeric(rf_pred == "Y"))
+rf_recall <- recall(as.numeric(validation_set_rf$Loan_Status == "Y"), 
+                    as.numeric(rf_pred == "Y"))
+rf_f1 <- F1_Score(as.numeric(validation_set_rf$Loan_Status == "Y"), 
+                 as.numeric(rf_pred == "Y"))
+
+```
+## Compare Logistic Regression with Random Forest Model
+```{r}
+library(pROC)
+# Print confusion matrices
+cat("Logistic Regression Confusion Matrix:\n")
+print(log_conf_matrix)
+cat("\nRandom Forest Confusion Matrix:\n")
+print(rf_conf_matrix)
+
+# Create comparison table
+comparison_table <- data.frame(
+  Model = c("Logistic Regression", "Random Forest"),
+  Accuracy = c(log_accuracy, rf_accuracy),
+  Precision = c(log_precision, rf_precision),
+  Recall = c(log_recall, rf_recall),
+  F1_Score = c(log_f1, rf_f1)
+)
+# Create the ROC object
+log_roc_obj <- roc(response = ifelse(validation_set_rf$Loan_Status == "Y", 1, 0),
+                   predictor = as.numeric(log_pred_prob),
+                   direction = "<")
+cat("\nModel Comparison Table:\n")
+print(comparison_table)
+
+# Plot ROC curves for both models
+plot(log_roc_obj, col = "blue", lwd = 2, main = "ROC Curves: Logistic Regression vs Random Forest")
+lines(rf_roc_obj, col = "red", lwd = 2)
+legend("bottomright", legend = c("Logistic Regression", "Random Forest"),
+       col = c("blue", "red"), lwd = 2)
+
+# Variable importance for Random Forest
+cat("\nRandom Forest Variable Importance:\n")
+varImpPlot(rf_model)
+```
+
